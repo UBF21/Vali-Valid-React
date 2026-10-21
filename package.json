@@ -1,7 +1,7 @@
 {
   "name": "vali-valid-react",
-  "version": "1.0.2",
-  "description": "React hook for vali-valid — useValiValid with async validation, i18n, criteriaMode, validateOnMount, and full TypeScript support",
+  "version": "4.1.0",
+  "description": "React hook for vali-valid v4 — useValiValid with async validation, i18n, criteriaMode, validateOnMount, and full TypeScript support, built on vali-valid's schema-first FormController",
   "main": "dist/cjs/index.js",
   "module": "dist/esm/index.mjs",
   "types": "dist/esm/index.d.mts",
@@ -20,6 +20,7 @@
     "build": "tsup",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "prepublishOnly": "npm run build"
   },
   "keywords": [
@@ -44,15 +45,16 @@
   "sideEffects": false,
   "peerDependencies": {
     "react": ">=16.8.0",
-    "vali-valid": ">=3.1.0"
+    "vali-valid": ">=4.3.0"
   },
   "devDependencies": {
     "react": "^18.0.0",
     "react-dom": "^18.0.0",
     "@types/react": "^18.3.0",
-    "vali-valid": "^3.1.0",
+    "vali-valid": "file:../Vali-Valid",
     "@testing-library/react": "^16.0.0",
     "vitest": "^2.1.9",
+    "@vitest/coverage-v8": "^2.1.9",
     "tsup": "^8.0.0",
     "typescript": "^5.5.4",
     "jsdom": "^25.0.0"
