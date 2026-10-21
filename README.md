@@ -1,6 +1,6 @@
 # vali-valid-react
 
-React hook for [vali-valid](https://www.npmjs.com/package/vali-valid) — `useValiValid` with async validation, i18n, criteriaMode, and full TypeScript support.
+React hooks for [vali-valid](https://www.npmjs.com/package/vali-valid) v4 — `useValiValid` for form validation (schema-first, built on `vali-valid/form`'s `FormController`) and `useQueryParams` for syncing a schema with the URL query string.
 
 [![npm](https://img.shields.io/npm/v/vali-valid-react)](https://www.npmjs.com/package/vali-valid-react)
 [![license](https://img.shields.io/npm/l/vali-valid-react)](LICENSE)
@@ -13,47 +13,52 @@ React hook for [vali-valid](https://www.npmjs.com/package/vali-valid) — `useVa
 npm install vali-valid-react vali-valid
 ```
 
-> **Note:** `vali-valid` must be version **≥ 3.1.0**.
+> **Note:** `vali-valid` must be version **≥ 4.3.0**.
+
+> **Breaking change vs. 1.x:** this release targets `vali-valid` v4's schema-first API
+> (`vv.object({...})`), not the v3 array-of-rules API (`validations: [...]`,
+> `rule().build()`). There is no automatic per-field value sanitization anymore (`form` always
+> holds raw values), and dynamic rule mutation (`addFieldValidation`/`removeFieldValidation`/
+> `setFieldValidations`/`clearFieldValidations`) is gone — use `.when()` on the schema for
+> conditional validation instead.
 
 ---
 
-## Quick start
+## `useValiValid` — form validation
+
+### Quick start
 
 ```tsx
 import { useValiValid } from 'vali-valid-react';
-import { rule } from 'vali-valid';
+import { vv } from 'vali-valid';
 
 interface LoginForm {
   email: string;
   password: string;
 }
 
+const loginSchema = vv.object({
+  email: vv.string().required().email(),
+  password: vv.string().required().minLength(8),
+});
+
 export default function LoginForm() {
-  const { form, errors, handleChange, validate } = useValiValid<LoginForm>({
+  const { form, errors, handleChange, handleSubmit } = useValiValid<LoginForm>({
+    schema: loginSchema,
     initial: { email: '', password: '' },
-    validations: [
-      { field: 'email',    validations: rule().required().email().build() },
-      { field: 'password', validations: rule().required().minLength(8).build() },
-    ],
   });
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const result = await validate();
-    if (result.isValid) {
-      console.log('Submit:', form);
-    }
-  };
+  const onSubmit = handleSubmit((values) => console.log('Submit:', values));
 
   return (
-    <form onSubmit={onSubmit}>
+    <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
       <div>
         <input
           placeholder="Email"
           value={form.email}
-          onChange={e => handleChange('email', e.target.value)}
+          onChange={(e) => handleChange('email', e.target.value)}
         />
-        {errors.email?.map(msg => <p key={msg} style={{ color: 'red' }}>{msg}</p>)}
+        {errors.email?.map((msg) => <p key={msg} style={{ color: 'red' }}>{msg}</p>)}
       </div>
 
       <div>
@@ -61,9 +66,9 @@ export default function LoginForm() {
           type="password"
           placeholder="Password"
           value={form.password}
-          onChange={e => handleChange('password', e.target.value)}
+          onChange={(e) => handleChange('password', e.target.value)}
         />
-        {errors.password?.map(msg => <p key={msg} style={{ color: 'red' }}>{msg}</p>)}
+        {errors.password?.map((msg) => <p key={msg} style={{ color: 'red' }}>{msg}</p>)}
       </div>
 
       <button type="submit">Login</button>
@@ -72,52 +77,46 @@ export default function LoginForm() {
 }
 ```
 
----
+### Async validation
 
-## Async validation
-
-Use `rule().asyncPattern()` for server-side checks like username availability. The hook sets `isValidating` to `true` while the async rule is pending.
+Use `.refine(async (value) => ...)` for server-side checks like username availability. The hook sets `isValidating` to `true` while the async rule is pending, and debounces it via `debounceMs`.
 
 ```tsx
 import { useValiValid } from 'vali-valid-react';
-import { rule } from 'vali-valid';
+import { vv } from 'vali-valid';
+
+const registerSchema = vv.object({
+  username: vv.string().required().minLength(3).maxLength(20).refine(
+    async (value) => {
+      const res = await fetch(`/api/users/check?username=${value}`);
+      const { available } = await res.json();
+      return available; // true = valid, false = invalid
+    },
+    'Username is already taken.'
+  ),
+  email: vv.string().required().email(),
+  password: vv.string().required().minLength(8),
+});
 
 export default function RegisterForm() {
-  const { form, errors, isValidating, handleChange, validate } = useValiValid({
+  const { form, errors, isValidating, handleChange, handleSubmit } = useValiValid({
+    schema: registerSchema,
     initial: { username: '', email: '', password: '' },
-    validations: [
-      {
-        field: 'username',
-        validations: rule()
-          .required()
-          .minLength(3)
-          .maxLength(20)
-          .asyncPattern(
-            async (value) => {
-              const res = await fetch(`/api/users/check?username=${value}`);
-              const { available } = await res.json();
-              return available; // true = valid, false = invalid
-            },
-            'Username is already taken.'
-          )
-          .build(),
-      },
-      { field: 'email',    validations: rule().required().email().build() },
-      { field: 'password', validations: rule().required().minLength(8).passwordStrength().build() },
-    ],
     debounceMs: 400, // debounce async validators to avoid a request per keystroke
   });
 
+  const onSubmit = handleSubmit((values) => console.log('Submit:', values));
+
   return (
-    <form onSubmit={async e => { e.preventDefault(); await validate(); }}>
+    <form onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
       <div>
         <input
           placeholder="Username"
           value={form.username}
-          onChange={e => handleChange('username', e.target.value)}
+          onChange={(e) => handleChange('username', e.target.value)}
         />
         {isValidating && <span>Checking…</span>}
-        {errors.username?.map(msg => <p key={msg} style={{ color: 'red' }}>{msg}</p>)}
+        {errors.username?.map((msg) => <p key={msg} style={{ color: 'red' }}>{msg}</p>)}
       </div>
       {/* email and password fields… */}
       <button type="submit">Register</button>
@@ -126,59 +125,52 @@ export default function RegisterForm() {
 }
 ```
 
----
+### Conditional validation — `.when()`
 
-## i18n — runtime locale switching
+Dynamic rule mutation (`addFieldValidation`, etc.) is gone in v4 — express conditional fields directly on the schema instead:
 
-`vali-valid` ships with built-in error messages in **EN, ES, PT, FR and DE**. Call `setLocale()` from the core package and re-run `validate()` to update all messages instantly.
+```tsx
+const schema = vv.object({
+  country: vv.string().required(),
+  state: vv.string().when('country', { is: 'US', then: vv.string().required() }),
+});
+```
+
+### i18n — runtime locale switching
+
+`vali-valid` ships with built-in error messages in **EN, ES, PT, FR and DE**. Pass a per-instance `locale` to the hook, or call `setLocale()` on the core package to change the global default.
 
 ```tsx
 import { useValiValid } from 'vali-valid-react';
-import { rule, setLocale } from 'vali-valid';
+import { vv } from 'vali-valid';
 
-const locales = ['en', 'es', 'pt', 'fr', 'de'] as const;
+const schema = vv.object({
+  name: vv.string().required().minLength(3),
+  email: vv.string().required().email(),
+});
 
 export default function I18nForm() {
-  const [locale, setLocaleState] = React.useState('en');
   const { form, errors, handleChange, validate } = useValiValid({
+    schema,
     initial: { name: '', email: '' },
-    validations: [
-      { field: 'name',  validations: rule().required().minLength(3).build() },
-      { field: 'email', validations: rule().required().email().build() },
-    ],
+    locale: 'es', // per-instance override — does not mutate the global locale
   });
-
-  const switchLocale = async (l: string) => {
-    setLocaleState(l);
-    setLocale(l as any);
-    await validate(); // re-validate so messages appear in the new language
-  };
 
   return (
     <div>
-      <div>
-        {locales.map(l => (
-          <button key={l} onClick={() => switchLocale(l)}
-            style={{ fontWeight: locale === l ? 'bold' : 'normal' }}>
-            {l.toUpperCase()}
-          </button>
-        ))}
-      </div>
-      <input placeholder="Name" value={form.name} onChange={e => handleChange('name', e.target.value)} />
-      {errors.name?.map(msg => <p key={msg}>{msg}</p>)}
+      <input placeholder="Name" value={form.name} onChange={(e) => handleChange('name', e.target.value)} />
+      {errors.name?.map((msg) => <p key={msg}>{msg}</p>)}
 
-      <input placeholder="Email" value={form.email} onChange={e => handleChange('email', e.target.value)} />
-      {errors.email?.map(msg => <p key={msg}>{msg}</p>)}
+      <input placeholder="Email" value={form.email} onChange={(e) => handleChange('email', e.target.value)} />
+      {errors.email?.map((msg) => <p key={msg}>{msg}</p>)}
 
-      <button onClick={() => validate()}>Validate ({locale.toUpperCase()})</button>
+      <button onClick={() => validate()}>Validate</button>
     </div>
   );
 }
 ```
 
----
-
-## criteriaMode
+### criteriaMode
 
 Control whether all failing rules are returned or only the first one per field.
 
@@ -187,25 +179,21 @@ Control whether all failing rules are returned or only the first one per field.
 // 'firstError' — only the first failing rule returned
 
 const { errors } = useValiValid({
+  schema: vv.object({ password: vv.string().required().minLength(8) }),
   initial: { password: '' },
-  validations: [
-    { field: 'password', validations: rule().required().minLength(8).passwordStrength().build() },
-  ],
   criteriaMode: 'firstError', // stops at the first failing rule
 });
 ```
 
----
-
-## Server-side errors
+### Server-side errors
 
 After a form submission that returns a 422 from the API, merge server errors directly into the hook state:
 
 ```tsx
-const { setServerErrors } = useValiValid({ ... });
+const { setServerErrors } = useValiValid({ schema, initial });
 
-const onSubmit = async () => {
-  const res = await api.register(form);
+const onSubmit = async (values: typeof initial) => {
+  const res = await api.register(values);
   if (res.status === 422) {
     setServerErrors({
       email: ['Email is already in use.'],
@@ -215,31 +203,12 @@ const onSubmit = async () => {
 };
 ```
 
----
-
-## Dynamic rules
-
-Add, remove, or replace validation rules at runtime — useful for conditional fields:
-
-```tsx
-const { addFieldValidation, removeFieldValidation, clearFieldValidations } = useValiValid({ ... });
-
-// show a coupon field only for 'pro' plan
-if (plan === 'pro') {
-  addFieldValidation('coupon', rule().required().minLength(4).build());
-} else {
-  clearFieldValidations('coupon');
-}
-```
-
----
-
-## Options
+### `useValiValid` options
 
 | Option | Type | Default | Description |
 |---|---|---|---|
-| `initial` | `T` | required | Initial form values |
-| `validations` | `FieldValidationConfig<T>[]` | `[]` | Validation rules per field |
+| `schema` | `ObjectSchema<S>` | required | The form's schema — built with `vv.object({...})` |
+| `initial` | `ObjectSchema<S>['_output']` | required | Initial form values (stored as-is, no sanitization) |
 | `locale` | `string` | global locale | Per-instance locale override (`'en'`, `'es'`, `'pt'`, `'fr'`, `'de'`) |
 | `criteriaMode` | `'all' \| 'firstError'` | `'all'` | Return all errors or stop at first |
 | `validateOnMount` | `boolean` | `false` | Run full validation immediately on mount |
@@ -248,33 +217,102 @@ if (plan === 'pro') {
 | `debounceMs` | `number` | `0` | Debounce delay for async validators (ms) |
 | `asyncTimeout` | `number` | `10000` | Timeout for async validators (ms) |
 
----
-
-## Return value
+### `useValiValid` return value
 
 | Property / Method | Type | Description |
 |---|---|---|
 | `form` | `T` | Current form values |
-| `errors` | `Partial<Record<keyof T, string[]>>` | Current validation errors per field |
-| `isValid` | `boolean` | `true` when there are no errors |
-| `isValidating` | `boolean` | `true` while an async validator is running |
-| `isSubmitted` | `boolean` | `true` after the first `validate()` call |
-| `submitCount` | `number` | Number of times `validate()` has been called |
-| `touchedFields` | `Partial<Record<keyof T, boolean>>` | Fields that have been interacted with |
-| `dirtyFields` | `Partial<Record<keyof T, boolean>>` | Fields whose value differs from `initial` |
-| `handleChange(field, value)` | `void` | Update a field value and trigger validation |
-| `handleBlur(field)` | `void` | Mark a field as touched and trigger blur validation |
-| `validate()` | `Promise<{ isValid: boolean; errors: … }>` | Validate the entire form |
-| `trigger(field?)` | `Promise<void>` | Validate one field or the whole form |
-| `reset(newInitial?)` | `void` | Reset form and errors to initial (or new) values |
-| `setValues(values)` | `void` | Patch multiple field values without validation |
+| `errors` | `FormErrors<T>` (`{ [K in keyof T]?: string[] \| null }`) | Current validation errors per field |
+| `isValid` | `boolean` | `true` when all validated fields are null (valid) or untouched |
+| `isValidating` | `boolean` | `true` while async validation is in progress |
+| `isSubmitted` | `boolean` | `true` after the first `handleSubmit()` call |
+| `isSubmitting` | `boolean` | `true` while `handleSubmit()` is executing |
+| `submitCount` | `number` | Number of times `handleSubmit()` has been called |
+| `touchedFields` | `Set<keyof T>` | Fields the user has blurred at least once |
+| `dirtyFields` | `Set<keyof T>` | Fields whose value differs from the initial value |
+| `handleChange(field, value)` | `void` | Update a field value and optionally trigger validation |
+| `handleBlur(field)` | `void` | Mark a field as touched and optionally trigger blur validation |
+| `validate()` | `Promise<FormErrors<T>>` | Run full validation (sync + async) on all fields |
+| `reset(initial?)` | `void` | Reset form to initial values and clear all errors/state |
+| `handleSubmit(onSubmit)` | `(e?) => Promise<void>` | Wraps a submit handler: validates first, calls handler only if valid |
 | `setServerErrors(errors)` | `void` | Merge server-side errors into the error state |
-| `clearErrors(field?)` | `void` | Clear one field's error or all errors |
-| `getValues()` | `T` | Snapshot of the current form values |
-| `addFieldValidation(field, rules)` | `void` | Add validation rules to a field at runtime |
-| `removeFieldValidation(field, type)` | `void` | Remove a specific rule type from a field |
-| `setFieldValidations(field, rules)` | `void` | Replace all rules for a field |
-| `clearFieldValidations(field)` | `void` | Remove all rules from a field |
+| `setValues(values)` | `void` | Programmatically set one or more field values |
+| `trigger(field?)` | `Promise<FormErrors<T>>` | Manually trigger validation for a field or all fields |
+| `clearErrors(field?)` | `void` | Clear one field's error (or all errors) |
+| `getValues()` | `T` | Deep clone of the current form state |
+
+---
+
+## `useQueryParams` — URL query-string sync
+
+Keeps a `vali-valid` schema in sync with the browser's query string: parses and coerces `window.location.search` on read (implicit string→number/boolean/Date coercion via `vali-valid/queryparams`, applied internally — pass a plain `vv.object({...})`, never pre-wrap it), and writes back to the URL on `setParam`/`setParams`/`reset`.
+
+### Quick start
+
+```tsx
+import { useQueryParams } from 'vali-valid-react';
+import { vv } from 'vali-valid';
+
+const searchSchema = vv.object({
+  page: vv.number().int().default(1),
+  q: vv.string().optional(),
+  tags: vv.array(vv.string()).optional(),
+});
+
+export default function SearchPage() {
+  const { params, setParam, reset } = useQueryParams({ schema: searchSchema });
+
+  return (
+    <div>
+      <input value={params.q ?? ''} onChange={(e) => setParam('q', e.target.value)} />
+      <button onClick={() => setParam('page', (params.page ?? 1) + 1)}>Next page</button>
+      <button onClick={reset}>Reset filters</button>
+    </div>
+  );
+}
+```
+
+Framework-agnostic by default — uses the native History API (`history.pushState`/`replaceState`, plus a `popstate` listener for back/forward navigation). No router dependency required.
+
+### React Router integration
+
+Pass `getSearch`/`navigate` adapter functions to defer URL reads/writes to your router instead of `window.location`/`history`:
+
+```tsx
+import { useLocation, useNavigate } from 'react-router-dom';
+import { useQueryParams } from 'vali-valid-react';
+
+const location = useLocation();
+const navigate = useNavigate();
+
+const { params, setParam } = useQueryParams({
+  schema: searchSchema,
+  getSearch: () => location.search,
+  navigate: (search, { replace }) => navigate({ search }, { replace }),
+});
+```
+
+In adapter mode, `useQueryParams` does not track its own state or listen for `popstate` — it re-derives `params`/`errors` on every render from `getSearch()`, trusting that the router's own navigation already re-renders the component.
+
+### `useQueryParams` options
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `schema` | `ObjectSchema<S>` | required | A plain `vv.object({...})` — wrapped with `queryParams()` internally. Keep the reference stable (module-level or memoized) |
+| `push` | `boolean` | `false` | Use `history.pushState`/`navigate(..., { replace: false })` instead of replace |
+| `getSearch` | `() => string` | — | Router-adapter override: read the query string from somewhere other than `window.location.search` |
+| `navigate` | `(search, { replace }) => void` | — | Router-adapter override: write via the router's own navigation. Required when `getSearch` is provided |
+
+### `useQueryParams` return value
+
+| Property / Method | Type | Description |
+|---|---|---|
+| `params` | `T` | Parsed, typed query params. `{}` whenever the current query string fails validation |
+| `errors` | `FormErrors<T>` | Per-field error state |
+| `isValid` | `boolean` | `true` when the current query string parses successfully |
+| `setParam(key, value)` | `void` | Updates one param. `undefined` removes it from the URL |
+| `setParams(values)` | `void` | Updates several params in one navigation/history entry |
+| `reset()` | `void` | Removes every param this schema manages — params it doesn't own are left untouched |
 
 ---
 
@@ -283,7 +321,7 @@ if (plan === 'pro') {
 | Peer dependency | Minimum version |
 |---|---|
 | `react` | `16.8.0` |
-| `vali-valid` | `3.1.0` |
+| `vali-valid` | `4.3.0` |
 
 ---
 
