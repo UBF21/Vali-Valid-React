@@ -301,6 +301,7 @@ In adapter mode, `useQueryParams` does not track its own state or listen for `po
 | Option | Type | Default | Description |
 |---|---|---|---|
 | `schema` | `ObjectSchema<S>` | required | A plain `vv.object({...})` — wrapped with `queryParams()` internally. Keep the reference stable (module-level or memoized) |
+| `repeatedKeyStrategy` | `'last' \| 'first' \| 'all'` | `'last'` | How a scalar field fed the same query key twice (`?sort=asc&sort=desc`) is resolved — forwarded to the core's `queryParams()`. `array()`-typed fields always receive every value regardless |
 | `push` | `boolean` | `false` | Use `history.pushState`/`navigate(..., { replace: false })` instead of replace |
 | `getSearch` | `() => string` | — | Router-adapter override: read the query string from somewhere other than `window.location.search` |
 | `navigate` | `(search, { replace }) => void` | — | Router-adapter override: write via the router's own navigation. Required when `getSearch` is provided |

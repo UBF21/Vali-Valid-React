@@ -26,7 +26,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
   by default (native History API, a `popstate` listener for back/forward navigation, no router
   dependency); optional `getSearch`/`navigate` adapter functions integrate with React Router (or
   any other router) instead, with no new dependency and no `popstate` listener in that mode (the
-  adapter owns its own re-render timing).
+  adapter owns its own re-render timing). Accepts `repeatedKeyStrategy` (`'last' | 'first' | 'all'`),
+  forwarded as-is to the core's `queryParams()`, for a scalar field fed the same query key twice.
 
 ### Notes
 - `peerDependencies.vali-valid` requires `>=4.3.0`.

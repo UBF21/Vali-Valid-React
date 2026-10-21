@@ -46,6 +46,24 @@ describe('useQueryParams', () => {
             expect(result.current.params).toEqual({});
         });
 
+        it('repeatedKeyStrategy defaults to "last" for a scalar field fed a repeated key', () => {
+            setUrl('?q=first&q=second');
+            const { result } = renderHook(() => useQueryParams({ schema: searchSchema }));
+            expect(result.current.params.q).toBe('second');
+        });
+
+        it('repeatedKeyStrategy "first" takes the first value for a scalar field', () => {
+            setUrl('?q=first&q=second');
+            const { result } = renderHook(() => useQueryParams({ schema: searchSchema, repeatedKeyStrategy: 'first' }));
+            expect(result.current.params.q).toBe('first');
+        });
+
+        it('repeatedKeyStrategy "all" refuses to collapse, failing a scalar field fed a repeated key', () => {
+            setUrl('?q=first&q=second');
+            const { result } = renderHook(() => useQueryParams({ schema: searchSchema, repeatedKeyStrategy: 'all' }));
+            expect(result.current.isValid).toBe(false);
+        });
+
         it('with no query string at all, uses schema defaults/optionals', () => {
             const { result } = renderHook(() => useQueryParams({ schema: searchSchema }));
             expect(result.current.params.page).toBe(1);

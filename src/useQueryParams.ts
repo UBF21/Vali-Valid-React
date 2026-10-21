@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { queryParams as buildQuerySchema, queryParamsFromSearchParams } from 'vali-valid/queryparams';
+import type { RepeatedKeyStrategy } from 'vali-valid/queryparams';
 import type { ObjectSchema } from 'vali-valid';
 import type { FormErrors, Shape } from './internal/types';
 
@@ -58,6 +59,12 @@ export interface UseQueryParamsOptions<S extends Shape> {
      * map) survives the rebuild — a `.refine()`/`.superRefine()`/`.strict()` attached directly to
      * this schema object is NOT preserved; put cross-field checks on the individual fields. */
     schema: ObjectSchema<S>;
+    /** How to resolve a scalar (non-`array()`) field fed more than one value for the same query
+     * key (e.g. `?sort=asc&sort=desc`) — forwarded as-is to the core's `queryParams()`. `'last'`
+     * (default) takes the last value; `'first'` takes the first; `'all'` refuses to collapse,
+     * passing every value through as an array so the field's own type check rejects the
+     * multiplicity explicitly. `array()`-typed fields always receive every value regardless. */
+    repeatedKeyStrategy?: RepeatedKeyStrategy;
     /** Use `history.pushState`/`navigate(..., { replace: false })` instead of the replace-by-
      * default behavior. Default: false (replace). */
     push?: boolean;
@@ -175,12 +182,15 @@ function useUrlWriter<T>(
  * });
  */
 export function useQueryParams<S extends Shape>({
-    schema, push = false, getSearch, navigate,
+    schema, repeatedKeyStrategy, push = false, getSearch, navigate,
 }: UseQueryParamsOptions<S>): UseQueryParamsReturn<ObjectSchema<S>['_output']> {
     type T = ObjectSchema<S>['_output'];
     const fieldNames = useMemo(() => Object.keys(schema.shape), [schema]);
     const isAdapterMode = getSearch !== undefined;
-    const querySchema = useMemo(() => buildQuerySchema(schema.shape), [schema]) as ObjectSchema<Shape>;
+    const querySchema = useMemo(
+        () => buildQuerySchema(schema.shape, { repeatedKeyStrategy }),
+        [schema, repeatedKeyStrategy]
+    ) as ObjectSchema<Shape>;
 
     const adapterDerived = useAdapterUrlState<T>(querySchema, fieldNames, getSearch ?? readWindowSearch);
     const [nativeState, setNativeState] = useNativeUrlState<T>(querySchema, fieldNames, isAdapterMode);
