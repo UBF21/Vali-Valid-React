@@ -26,6 +26,8 @@ npm install vali-valid-react vali-valid
 
 ## `useValiValid` — form validation
 
+Built on top of [`vali-valid/form`'s `FormController`](https://www.npmjs.com/package/vali-valid#formcontroller) — the framework-agnostic form state/validation binding every satellite adapter (`vali-valid-react`, `-vue`, `-svelte`, `-angular`) consumes. `useValiValid` wraps a `FormController` instance internally and adds React state/effects around it (per-field async debouncing, touched/dirty tracking, submit lifecycle); it isn't exposed directly here — if you need it without React, import it from `vali-valid/form` in the core package instead.
+
 ### Quick start
 
 ```tsx
