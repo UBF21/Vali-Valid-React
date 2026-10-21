@@ -3,12 +3,12 @@
 All notable changes to vali-valid-react are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
-## [4.1.0] — 2026-10-21
+## [2.0.0] — 2026-10-21
 
-### Added
+### Breaking
 - `useValiValid` — full rewrite on top of `vali-valid` v4's schema-first `FormController`,
   replacing the removed v3 engine (`ValiValid`/`FieldValidationConfig`). Breaking change vs. the
-  previous `^3.1.0`-targeting release: dynamic per-field rule mutation
+  previous `1.0.2` release (which targeted `vali-valid@^3.1.0`): dynamic per-field rule mutation
   (`addFieldValidation`/`removeFieldValidation`/`setFieldValidations`/`clearFieldValidations`) is
   gone — `ObjectSchema`'s shape is immutable per instance in v4, so rules are fixed at schema
   definition time. Adds `criteriaMode`/`locale` options (forwarded via v4.3.0's `ParseOptions`
@@ -16,6 +16,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
   validation (per-field, not global — editing one field no longer invalidates another field's
   in-flight async work), and a "leave existing error on reject/timeout" contract for debounced
   validation and `trigger()`/`triggerField()`.
+
+### Added
 - `useQueryParams` — syncs a `vali-valid` object schema with the browser's query string. Reads
   `window.location.search` with implicit coercion (via `vali-valid/queryparams`'s `queryParams()`,
   applied internally — callers pass a plain `vv.object({...})`, never pre-wrap it);
@@ -28,5 +30,5 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
 ### Notes
 - `peerDependencies.vali-valid` requires `>=4.3.0`.
-- Not yet published — this release lives on `release/4.1.0`, merged locally to `main`, pending the
+- Not yet published — this release lives on `release/2.0.0`, merged locally to `main`, pending the
   publish PR.
