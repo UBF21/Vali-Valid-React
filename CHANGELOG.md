@@ -1,0 +1,32 @@
+# Changelog
+
+All notable changes to vali-valid-react are documented here.
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
+
+## [4.1.0] — 2026-10-21
+
+### Added
+- `useValiValid` — full rewrite on top of `vali-valid` v4's schema-first `FormController`,
+  replacing the removed v3 engine (`ValiValid`/`FieldValidationConfig`). Breaking change vs. the
+  previous `^3.1.0`-targeting release: dynamic per-field rule mutation
+  (`addFieldValidation`/`removeFieldValidation`/`setFieldValidations`/`clearFieldValidations`) is
+  gone — `ObjectSchema`'s shape is immutable per instance in v4, so rules are fixed at schema
+  definition time. Adds `criteriaMode`/`locale` options (forwarded via v4.3.0's `ParseOptions`
+  support on `FormController`), epoch-based staleness guarding for debounced async field
+  validation (per-field, not global — editing one field no longer invalidates another field's
+  in-flight async work), and a "leave existing error on reject/timeout" contract for debounced
+  validation and `trigger()`/`triggerField()`.
+- `useQueryParams` — syncs a `vali-valid` object schema with the browser's query string. Reads
+  `window.location.search` with implicit coercion (via `vali-valid/queryparams`'s `queryParams()`,
+  applied internally — callers pass a plain `vv.object({...})`, never pre-wrap it);
+  `setParam`/`setParams` write back via `history.pushState`/`replaceState` by default; `reset()`
+  clears only the schema-owned keys, leaving unrelated query params untouched. Framework-agnostic
+  by default (native History API, a `popstate` listener for back/forward navigation, no router
+  dependency); optional `getSearch`/`navigate` adapter functions integrate with React Router (or
+  any other router) instead, with no new dependency and no `popstate` listener in that mode (the
+  adapter owns its own re-render timing).
+
+### Notes
+- `peerDependencies.vali-valid` requires `>=4.3.0`.
+- Not yet published — this release lives on `release/4.1.0`, merged locally to `main`, pending the
+  publish PR.
