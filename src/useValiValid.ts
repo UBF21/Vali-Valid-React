@@ -179,6 +179,18 @@ export function useValiValid<S extends Shape>(
 
     const getValues = useCallback((): T => deepClone(formRef.current), []);
 
+    const fieldMeta = useCallback((field: keyof T) => orchestrator.fieldMeta(field as keyof S), [orchestrator]);
+
+    const validateArrayItem = useCallback(
+        (field: keyof T, value: unknown) => orchestrator.validateArrayItem(field as keyof S, value),
+        [orchestrator]
+    );
+
+    const validateArrayItemAsync = useCallback(
+        (field: keyof T, value: unknown) => orchestrator.validateArrayItemAsync(field as keyof S, value),
+        [orchestrator]
+    );
+
     return {
         form,
         errors,
@@ -199,5 +211,8 @@ export function useValiValid<S extends Shape>(
         trigger,
         clearErrors,
         getValues,
+        fieldMeta,
+        validateArrayItem,
+        validateArrayItemAsync,
     };
 }

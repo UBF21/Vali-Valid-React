@@ -3,6 +3,22 @@
 All notable changes to vali-valid-react are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
+## [2.1.0] — 2026-10-22
+
+### Added
+- `useValiValid` — exposes `fieldMeta(field)`, a thin passthrough to `FormController.fieldMeta()`
+  returning whatever was passed to that field's `.meta({...})` call (or `undefined`), letting a
+  form UI auto-render a label/placeholder/widget without reaching into schema internals.
+- `useValiValid` — exposes `validateArrayItem(field, value)` / `validateArrayItemAsync(field, value)`,
+  thin passthroughs to `FormController`'s new methods — validate a single array element against
+  its item schema in isolation (e.g. live feedback on an "add tag" input) without the whole
+  array's own `.min()`/`.max()`/`.arrayUnique()` checks firing. Throws if `field` isn't a
+  `vv.array()` field.
+
+### Notes
+- `peerDependencies.vali-valid` requires `>=4.4.0` (bumped from `>=4.3.0`) — `fieldMeta()` and
+  `validateArrayItem()`/`validateArrayItemAsync()` were added to `FormController` in that release.
+
 ## [2.0.0] — 2026-10-21
 
 ### Breaking

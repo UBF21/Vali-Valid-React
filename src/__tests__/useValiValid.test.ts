@@ -585,4 +585,52 @@ describe('useValiValid hook', () => {
             expect(onSubmit).toHaveBeenCalledWith({ email: 'ok@x.com' }); // the snapshot at submit time, not the later edit
         });
     });
+
+    describe('fieldMeta()', () => {
+        const metaSchema = vv.object({
+            email: vv.string().required().email().meta({ label: 'Email', widget: 'email' }),
+            name: vv.string().required(),
+        });
+
+        it('returns whatever was passed to .meta() for a field that declared it', () => {
+            const { result } = renderHook(() => useValiValid({ schema: metaSchema, initial: { email: '', name: '' } }));
+            expect(result.current.fieldMeta('email')).toEqual({ label: 'Email', widget: 'email' });
+        });
+
+        it('returns undefined for a field that never called .meta()', () => {
+            const { result } = renderHook(() => useValiValid({ schema: metaSchema, initial: { email: '', name: '' } }));
+            expect(result.current.fieldMeta('name')).toBeUndefined();
+        });
+    });
+
+    describe('validateArrayItem() / validateArrayItemAsync()', () => {
+        const tagsSchema = vv.object({
+            tags: vv.array(vv.string().minLength(2)).min(3, 'Need at least 3 tags'),
+            name: vv.string().required(),
+        });
+
+        it('validates a single item against the item schema without the whole array\'s own .min() firing', () => {
+            const { result } = renderHook(() => useValiValid({ schema: tagsSchema, initial: { tags: ['a'], name: '' } }));
+            expect(result.current.validateArrayItem('tags', 'ok')).toBeNull();
+        });
+
+        it('returns the item schema\'s error messages for an invalid item', () => {
+            const { result } = renderHook(() => useValiValid({ schema: tagsSchema, initial: { tags: ['a'], name: '' } }));
+            expect(result.current.validateArrayItem('tags', 'x')).toEqual(['The field must have at least 2 characters.']);
+        });
+
+        it('throws for a field that is not a vv.array()', () => {
+            const { result } = renderHook(() => useValiValid({ schema: tagsSchema, initial: { tags: ['a'], name: '' } }));
+            expect(() => result.current.validateArrayItem('name', 'x')).toThrow(/not a vv.array\(\) field/);
+        });
+
+        it('validateArrayItemAsync validates one item against an async item schema', async () => {
+            const asyncTagsSchema = vv.object({
+                tags: vv.array(vv.string().refine(async (v) => v !== 'banned', 'Tag is banned')),
+            });
+            const { result } = renderHook(() => useValiValid({ schema: asyncTagsSchema, initial: { tags: [] } }));
+            await expect(result.current.validateArrayItemAsync('tags', 'banned')).resolves.toEqual(['Tag is banned']);
+            await expect(result.current.validateArrayItemAsync('tags', 'ok')).resolves.toBeNull();
+        });
+    });
 });

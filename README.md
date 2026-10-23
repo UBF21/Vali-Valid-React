@@ -13,7 +13,7 @@ React hooks for [vali-valid](https://www.npmjs.com/package/vali-valid) v4 — `u
 npm install vali-valid-react vali-valid
 ```
 
-> **Note:** `vali-valid` must be version **≥ 4.3.0**.
+> **Note:** `vali-valid` must be version **≥ 4.4.0**.
 
 > **Breaking change vs. 1.x:** this release targets `vali-valid` v4's schema-first API
 > (`vv.object({...})`), not the v3 array-of-rules API (`validations: [...]`,
@@ -205,6 +205,39 @@ const onSubmit = async (values: typeof initial) => {
 };
 ```
 
+### Field metadata — `fieldMeta()`
+
+Auto-render a label/placeholder/widget for a field from whatever was passed to its `.meta({...})` call on the schema, without reaching into schema internals:
+
+```tsx
+const schema = vv.object({
+  email: vv.string().required().email().meta({ label: 'Email', widget: 'email' }),
+});
+
+const { fieldMeta } = useValiValid({ schema, initial: { email: '' } });
+const meta = fieldMeta('email'); // { label: 'Email', widget: 'email' }
+```
+
+### Array item validation — `validateArrayItem()` / `validateArrayItemAsync()`
+
+Validate one array element in isolation — e.g. live feedback on an "add tag" input before it's pushed into the array — without triggering the whole array's own `.min()`/`.max()`/`.arrayUnique()` checks (those only make sense once the item is actually committed):
+
+```tsx
+const tagsSchema = vv.object({
+  tags: vv.array(vv.string().minLength(2)).min(3, 'Need at least 3 tags'),
+});
+
+const { validateArrayItem, validateArrayItemAsync } = useValiValid({
+  schema: tagsSchema,
+  initial: { tags: [] },
+});
+
+const itemError = validateArrayItem('tags', 'x'); // ['The field must have at least 2 characters.']
+// validateArrayItemAsync('tags', value) for an item schema with async rules
+```
+
+Throws if `field` isn't a `vv.array()` field.
+
 ### `useValiValid` options
 
 | Option | Type | Default | Description |
@@ -242,6 +275,9 @@ const onSubmit = async (values: typeof initial) => {
 | `trigger(field?)` | `Promise<FormErrors<T>>` | Manually trigger validation for a field or all fields |
 | `clearErrors(field?)` | `void` | Clear one field's error (or all errors) |
 | `getValues()` | `T` | Deep clone of the current form state |
+| `fieldMeta(field)` | `Record<string, unknown> \| undefined` | Whatever was passed to that field's `.meta({...})` call, or `undefined` if it never called `.meta()` |
+| `validateArrayItem(field, value)` | `string[] \| null` | Validates one array element against `field`'s item schema in isolation, without the whole array's own `.min()`/`.max()`/`.arrayUnique()` checks. Throws if `field` isn't a `vv.array()` field |
+| `validateArrayItemAsync(field, value)` | `Promise<string[] \| null>` | Async counterpart of `validateArrayItem()` for an item schema with async rules |
 
 ---
 
@@ -324,7 +360,7 @@ In adapter mode, `useQueryParams` does not track its own state or listen for `po
 | Peer dependency | Minimum version |
 |---|---|
 | `react` | `16.8.0` |
-| `vali-valid` | `4.3.0` |
+| `vali-valid` | `4.4.0` |
 
 ---
 

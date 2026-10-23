@@ -111,6 +111,18 @@ export function useValidationOrchestrator<S extends Shape, T extends Record<stri
         }
     }, [formRef, parseOptions, asyncTimeout, hasAsyncRules, asyncValidation, revalidateWatchers]);
 
+    const fieldMeta = useCallback((field: keyof S) => fcRef.current.fieldMeta(field), []);
+
+    const validateArrayItem = useCallback(
+        (field: keyof S, value: unknown) => fcRef.current.validateArrayItem(field, value, parseOptions),
+        [parseOptions]
+    );
+
+    const validateArrayItemAsync = useCallback(
+        (field: keyof S, value: unknown) => fcRef.current.validateArrayItemAsync(field, value, parseOptions),
+        [parseOptions]
+    );
+
     return {
         isValidating: asyncValidation.isValidating,
         runFieldValidation,
@@ -121,5 +133,8 @@ export function useValidationOrchestrator<S extends Shape, T extends Record<stri
         bumpEpoch: asyncValidation.bumpEpoch,
         epochRef: asyncValidation.epochRef,
         setIsValidating: asyncValidation.setIsValidating,
+        fieldMeta,
+        validateArrayItem,
+        validateArrayItemAsync,
     };
 }
