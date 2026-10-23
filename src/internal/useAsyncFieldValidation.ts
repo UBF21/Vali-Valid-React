@@ -22,7 +22,7 @@ interface FieldCall {
     getAllData: () => Record<string, unknown>;
 }
 
-type OnResolve = (error: string[] | null) => void;
+type OnResolve = (result: { errors: string[] | null; warnings: string[] }) => void;
 
 /**
  * Encapsulates the debounced-async-field-validation machinery shared by `handleChange`/
@@ -73,8 +73,8 @@ export function useAsyncFieldValidation<S extends Shape>({ fc, parseOptions, deb
     }, [cancelAll]);
 
     const settleField = useCallback(async (call: FieldCall, snapshot: { epoch: number; fieldEpoch: number }, onResolve: OnResolve) => {
-        const error = await withTimeout(fc.validateFieldAsync(call.field as keyof S, call.value, call.getAllData(), parseOptions), asyncTimeout);
-        if (!isStaleEpoch(epochRef, fieldEpochRef.current, { field: call.field, ...snapshot })) onResolve(error);
+        const result = await withTimeout(fc.validateFieldWithWarningsAsync(call.field as keyof S, call.value, call.getAllData(), parseOptions), asyncTimeout);
+        if (!isStaleEpoch(epochRef, fieldEpochRef.current, { field: call.field, ...snapshot })) onResolve(result);
     }, [fc, parseOptions, asyncTimeout]);
 
     const runFieldSettle = useCallback(async (call: FieldCall, snapshot: { epoch: number; fieldEpoch: number }, onResolve: OnResolve) => {

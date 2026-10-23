@@ -29,6 +29,11 @@ export interface UseValiValidOptions<S extends Shape> {
     criteriaMode?: ParseOptions['criteriaMode'];
     /** Per-instance locale override (e.g. 'en', 'es', 'pt', 'fr', 'de'). Does not mutate the global locale. */
     locale?: string;
+    /** Restricts validation to checks tagged with one of these `ruleSet` values (via `.refine()`'s/
+     * `.superRefine()`'s `{ ruleSet: '...' }` option) — e.g. a multi-step wizard that only wants
+     * step 1's checks to run while on step 1. Forwarded as-is to every `FormController` call via
+     * `ParseOptions.ruleSets`. Untagged checks always run regardless of this setting. */
+    ruleSets?: string[];
     /** Run full validation when the component mounts. Default: false */
     validateOnMount?: boolean;
     /** Timeout (ms) for async validators. Validators that exceed this are rejected. Default: 10000 */
@@ -44,6 +49,12 @@ export interface UseValiValidReturn<T extends Record<string, any>> {
     form: T;
     /** Per-field error state. undefined=untouched, null=valid, string[]=errors */
     errors: FormErrors<T>;
+    /** Per-field non-blocking (`'warning'`/`'info'`-severity) messages, from the same parse that
+     * produced `errors` — a field can appear here and in `errors` at once (independent severities
+     * on the same field), or only here. Absent/`[]` means no warnings for that field. Updated by
+     * `handleChange`/`handleBlur`'s per-field validation and by whole-form `validate()`/
+     * `handleSubmit()`. */
+    warnings: Partial<Record<keyof T, string[]>>;
     /** True when all validated fields are null (valid) or untouched. */
     isValid: boolean;
     /** True while async validation is in progress. */

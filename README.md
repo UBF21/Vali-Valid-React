@@ -238,6 +238,39 @@ const itemError = validateArrayItem('tags', 'x'); // ['The field must have at le
 
 Throws if `field` isn't a `vv.array()` field.
 
+### Severity warnings — `warnings`
+
+A `.refine()`/`.superRefine()` check tagged `{ severity: 'warning' }` (or `'info'`) never blocks validation — it's excluded from `errors` entirely — but it still shows up in the hook's `warnings` state, split from `errors` by `FormController.validateFieldWithWarnings()`/`.validateFieldWithWarningsAsync()` in a single parse. Updated on every `handleChange`/`handleBlur` that validates, and on `validate()`/`handleSubmit()` for the whole form:
+
+```tsx
+const schema = vv.object({
+  password: vv.string().required().refine(
+    (v) => v.length >= 8,
+    'Consider using 8+ characters for a stronger password',
+    { severity: 'warning' }
+  ),
+});
+
+const { warnings, handleChange } = useValiValid({ schema, initial: { password: '' } });
+handleChange('password', 'short');
+// warnings.password === ['Consider using 8+ characters for a stronger password']
+// errors.password is unaffected — a warning never blocks submission
+```
+
+### Scoped validation — `ruleSets`
+
+Restrict validation to checks tagged with one of the given `ruleSet` values (via `.refine()`'s/`.superRefine()`'s `{ ruleSet: '...' }` option) — e.g. a multi-step wizard that only wants the current step's checks to fire. Untagged checks always run regardless of this setting:
+
+```tsx
+const schema = vv.object({
+  email: vv.string().required().email(),
+  plan: vv.string().refine((v) => v !== '', 'Pick a plan', { ruleSet: 'step2' }),
+});
+
+const { errors } = useValiValid({ schema, initial: { email: '', plan: '' }, ruleSets: ['step1'] });
+// plan's check is skipped — it's tagged 'step2'
+```
+
 ### `useValiValid` options
 
 | Option | Type | Default | Description |
@@ -246,6 +279,7 @@ Throws if `field` isn't a `vv.array()` field.
 | `initial` | `ObjectSchema<S>['_output']` | required | Initial form values (stored as-is, no sanitization) |
 | `locale` | `string` | global locale | Per-instance locale override (`'en'`, `'es'`, `'pt'`, `'fr'`, `'de'`) |
 | `criteriaMode` | `'all' \| 'firstError'` | `'all'` | Return all errors or stop at first |
+| `ruleSets` | `string[]` | undefined (all run) | Restrict validation to checks tagged with one of these `ruleSet` values |
 | `validateOnMount` | `boolean` | `false` | Run full validation immediately on mount |
 | `validateOnBlur` | `boolean` | `false` | Validate a field when it loses focus |
 | `validateOnSubmit` | `boolean` | `false` | Suppress per-keystroke validation until first submit |
@@ -258,6 +292,7 @@ Throws if `field` isn't a `vv.array()` field.
 |---|---|---|
 | `form` | `T` | Current form values |
 | `errors` | `FormErrors<T>` (`{ [K in keyof T]?: string[] \| null }`) | Current validation errors per field |
+| `warnings` | `Partial<Record<keyof T, string[]>>` | Non-blocking (`'warning'`/`'info'`-severity) messages per field, from the same parse as `errors` |
 | `isValid` | `boolean` | `true` when all validated fields are null (valid) or untouched |
 | `isValidating` | `boolean` | `true` while async validation is in progress |
 | `isSubmitted` | `boolean` | `true` after the first `handleSubmit()` call |

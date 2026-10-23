@@ -3,6 +3,24 @@
 All notable changes to vali-valid-react are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
 
+## [2.2.0] — 2026-10-23
+
+### Added
+- `useValiValid` — accepts a `ruleSets?: string[]` option, forwarded via `ParseOptions.ruleSets` to
+  every `FormController` call. Restricts validation to checks tagged with one of the given
+  `ruleSet` values (via `.refine()`'s/`.superRefine()`'s `{ ruleSet: '...' }` option) — e.g. a
+  multi-step wizard that only wants the current step's checks to fire. Untagged checks always run.
+- `useValiValid` — exposes a new `warnings: Partial<Record<keyof T, string[]>>` state object,
+  mirroring `errors` but for non-blocking (`'warning'`/`'info'`-severity) issues. Populated by
+  `FormController.validateFieldWithWarnings()`/`.validateFieldWithWarningsAsync()` (one parse per
+  field, split into both) on every `handleChange`/`handleBlur` that validates, and by `validate()`/
+  `handleSubmit()` for the whole form via `FormController.flattenWarnings()`. `reset()` clears it.
+
+### Notes
+- `peerDependencies.vali-valid` requires `>=4.7.2` (bumped from `>=4.4.0`) —
+  `validateFieldWithWarnings()`/`.validateFieldWithWarningsAsync()`/`.flattenWarnings()` and
+  `ParseOptions.ruleSets` were added to `vali-valid` in that release.
+
 ## [2.1.0] — 2026-10-22
 
 ### Added

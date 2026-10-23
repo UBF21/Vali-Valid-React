@@ -30,6 +30,18 @@ export function toFullErrors<T>(fc: FormController<any>, fieldNames: string[], r
     return out;
 }
 
+/** Like `toFullErrors()`, but for the non-blocking (`'warning'`/`'info'`-severity) subset via
+ * `FormController.flattenWarnings()` — fills every declared field with `[]` (never absent) so a
+ * form UI can unconditionally render `warnings[field]` without an existence check. */
+export function toFullWarnings<T>(fc: FormController<any>, fieldNames: string[], result: SafeParseResult<unknown>): Partial<Record<keyof T, string[]>> {
+    const flat = fc.flattenWarnings(result);
+    const out: Partial<Record<keyof T, string[]>> = {};
+    for (const name of fieldNames) {
+        (out as Record<string, string[]>)[name] = flat[name] ?? [];
+    }
+    return out;
+}
+
 export interface EpochSnapshot {
     field: string;
     epoch: number;

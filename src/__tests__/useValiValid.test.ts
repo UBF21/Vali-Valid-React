@@ -13,6 +13,21 @@ const crossFieldSchema = vv.object({
     state: vv.string().when('country', { is: 'US', then: vv.string().required() }),
 });
 
+const ruleSetSchema = vv.object({
+    email: vv.string().required().email().refine((v) => v !== 'blocked@step1.com', 'Blocked in step 1', { ruleSet: 'step1' }),
+    name: vv.string().required().minLength(3).refine((v) => v !== 'blocked', 'Blocked in step 2', { ruleSet: 'step2' }),
+});
+
+const warningOnlySchema = vv.object({
+    password: vv.string().required().refine((v) => v.length >= 8, 'Password should be at least 8 characters', { severity: 'warning' }),
+});
+
+const warningAndErrorSchema = vv.object({
+    username: vv.string().required()
+        .refine((v) => v.length >= 3, 'Username is too short')
+        .refine((v) => !/[A-Z]/.test(v), 'Avoid uppercase letters for better compatibility', { severity: 'warning' }),
+});
+
 function asyncEmailSchema(takenEmails: string[], delayMs = 5) {
     return vv.object({
         email: vv.string().required().email().refine(async (v) => {
@@ -631,6 +646,66 @@ describe('useValiValid hook', () => {
             const { result } = renderHook(() => useValiValid({ schema: asyncTagsSchema, initial: { tags: [] } }));
             await expect(result.current.validateArrayItemAsync('tags', 'banned')).resolves.toEqual(['Tag is banned']);
             await expect(result.current.validateArrayItemAsync('tags', 'ok')).resolves.toBeNull();
+        });
+    });
+
+    describe('ruleSets option', () => {
+        it('only runs checks tagged with the given ruleSet — other ruleSets are skipped', async () => {
+            const { result } = renderHook(() => useValiValid({
+                schema: ruleSetSchema,
+                initial: { email: 'blocked@step1.com', name: 'blocked' },
+                ruleSets: ['step1'],
+            }));
+            await act(async () => { await result.current.validate(); });
+            // step1's check runs — this email is blocked under it.
+            expect(result.current.errors.email).toEqual(['Blocked in step 1']);
+            // step2's check is excluded — 'blocked' is otherwise invalid only under step2's tag.
+            expect(result.current.errors.name).toBeNull();
+        });
+
+        it('without ruleSets, every tagged check runs regardless of its tag', async () => {
+            const { result } = renderHook(() => useValiValid({
+                schema: ruleSetSchema,
+                initial: { email: 'ok@example.com', name: 'blocked' },
+            }));
+            await act(async () => { await result.current.validate(); });
+            expect(result.current.errors.name).toEqual(['Blocked in step 2']);
+        });
+    });
+
+    describe('warnings', () => {
+        it('a warning-only issue shows up in warnings but not in errors', () => {
+            const { result } = renderHook(() => useValiValid({ schema: warningOnlySchema, initial: { password: 'short' } }));
+            act(() => { result.current.handleChange('password', 'short'); });
+            expect(result.current.errors.password).toBeNull();
+            expect(result.current.warnings.password).toEqual(['Password should be at least 8 characters']);
+        });
+
+        it('no warning for a value that satisfies the warning check', () => {
+            const { result } = renderHook(() => useValiValid({ schema: warningOnlySchema, initial: { password: '' } }));
+            act(() => { result.current.handleChange('password', 'longenoughpassword'); });
+            expect(result.current.warnings.password).toEqual([]);
+        });
+
+        it('a field with both a blocking error and a warning is split correctly between the two', () => {
+            const { result } = renderHook(() => useValiValid({ schema: warningAndErrorSchema, initial: { username: '' } }));
+            act(() => { result.current.handleChange('username', 'AB'); });
+            expect(result.current.errors.username).toEqual(['Username is too short']);
+            expect(result.current.warnings.username).toEqual(['Avoid uppercase letters for better compatibility']);
+        });
+
+        it('handleSubmit surfaces whole-form warnings via validate()', async () => {
+            const { result } = renderHook(() => useValiValid({ schema: warningOnlySchema, initial: { password: 'short' } }));
+            await act(async () => { await result.current.handleSubmit(() => {})(); });
+            expect(result.current.warnings.password).toEqual(['Password should be at least 8 characters']);
+        });
+
+        it('reset() clears warnings', () => {
+            const { result } = renderHook(() => useValiValid({ schema: warningOnlySchema, initial: { password: 'short' } }));
+            act(() => { result.current.handleChange('password', 'short'); });
+            expect(result.current.warnings.password).toEqual(['Password should be at least 8 characters']);
+            act(() => { result.current.reset(); });
+            expect(result.current.warnings).toEqual({});
         });
     });
 });

@@ -37,7 +37,7 @@ export function useValiValid<S extends Shape>(
     options: UseValiValidOptions<S>
 ): UseValiValidReturn<ObjectSchema<S>['_output']> {
     type T = ObjectSchema<S>['_output'];
-    const { schema, initial, validateOnBlur = false, validateOnSubmit = false, debounceMs = 0, criteriaMode = 'all', locale, validateOnMount = false, asyncTimeout = 10_000 } = options;
+    const { schema, initial, validateOnBlur = false, validateOnSubmit = false, debounceMs = 0, criteriaMode = 'all', locale, ruleSets, validateOnMount = false, asyncTimeout = 10_000 } = options;
 
     const originalInitialRef = useRef<T | null>(null);
     if (originalInitialRef.current === null) originalInitialRef.current = deepClone(initial as T);
@@ -47,18 +47,20 @@ export function useValiValid<S extends Shape>(
 
     const [form, setForm] = useState<T>(initial as T);
     const [errors, setErrors] = useState<FormErrors<T>>({});
+    const [warnings, setWarnings] = useState<Partial<Record<keyof T, string[]>>>({});
     const formRef = useRef<T>(form);
     formRef.current = form;
     const errorsRef = useRef<FormErrors<T>>({});
     errorsRef.current = errors;
     const mountedRef = useRef(false);
 
-    // criteriaMode/locale are construction-time only — a later render passing different values is
-    // not picked up, same precedent as the schema itself (see useValidationOrchestrator's doc).
-    const parseOptionsRef = useRef({ criteriaMode, locale });
+    // criteriaMode/locale/ruleSets are construction-time only — a later render passing different
+    // values is not picked up, same precedent as the schema itself (see useValidationOrchestrator's doc).
+    const parseOptionsRef = useRef({ criteriaMode, locale, ruleSets });
 
-    const onFieldError = useCallback((field: string, error: string[] | null) => {
+    const onFieldError = useCallback((field: string, error: string[] | null, warning: string[]) => {
         setErrors((prev: FormErrors<T>) => ({ ...prev, [field]: error }));
+        setWarnings((prev) => ({ ...prev, [field]: warning }));
     }, []);
 
     const orchestrator = useValidationOrchestrator<S, T>({
@@ -68,11 +70,14 @@ export function useValiValid<S extends Shape>(
     const isValid = computeIsValid(errors);
 
     const validate = useCallback(async (): Promise<FormErrors<T>> => {
-        const { errors: allErrors, epoch } = await orchestrator.validateAll();
+        const { errors: allErrors, warnings: allWarnings, epoch } = await orchestrator.validateAll();
         // Skip applying a result a LATER validate()/reset() call has already superseded — same
         // staleness guard per-field async validation already has, applied at the whole-form
         // level too.
-        if (orchestrator.epochRef.current === epoch) setErrors(allErrors);
+        if (orchestrator.epochRef.current === epoch) {
+            setErrors(allErrors);
+            setWarnings(allWarnings);
+        }
         return allErrors;
     }, [orchestrator]);
 
@@ -119,6 +124,7 @@ export function useValiValid<S extends Shape>(
         formRef.current = next;
         setForm(next);
         setErrors({});
+        setWarnings({});
         orchestrator.setIsValidating(false);
     }, [submission, tracking, orchestrator]);
 
@@ -194,6 +200,7 @@ export function useValiValid<S extends Shape>(
     return {
         form,
         errors,
+        warnings,
         isValid,
         isValidating: orchestrator.isValidating,
         isSubmitted: submission.isSubmitted,

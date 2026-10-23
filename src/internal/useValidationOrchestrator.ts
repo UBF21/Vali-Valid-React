@@ -2,7 +2,7 @@ import { useCallback, useRef } from 'react';
 import { FormController } from 'vali-valid/form';
 import type { ObjectSchema, ParseOptions, SafeParseResult } from 'vali-valid';
 import type { FormErrors, Shape } from './types';
-import { toFullErrors, withTimeout } from './helpers';
+import { toFullErrors, toFullWarnings, withTimeout } from './helpers';
 import { useAsyncFieldValidation } from './useAsyncFieldValidation';
 
 interface UseValidationOrchestratorDeps<S extends Shape, T> {
@@ -11,7 +11,7 @@ interface UseValidationOrchestratorDeps<S extends Shape, T> {
     parseOptions: ParseOptions;
     debounceMs: number;
     asyncTimeout: number;
-    onFieldError: (field: string, error: string[] | null) => void;
+    onFieldError: (field: string, error: string[] | null, warnings: string[]) => void;
 }
 
 /**
@@ -51,14 +51,15 @@ export function useValidationOrchestrator<S extends Shape, T extends Record<stri
         // getAllData reads formRef.current at SETTLE time (inside useAsyncFieldValidation), not
         // here at schedule time — a sibling field edited during this field's debounce/in-flight
         // window must not make a `.when()`-dependent check validate against stale sibling data.
-        asyncValidation.scheduleFieldAsync({ field, value, getAllData: () => formRef.current }, (error) => onFieldError(field, error), delayMs);
+        asyncValidation.scheduleFieldAsync({ field, value, getAllData: () => formRef.current }, (result) => onFieldError(field, result.errors, result.warnings), delayMs);
     }, [formRef, debounceMs, hasAsyncRules, asyncValidation, onFieldError]);
 
     const revalidateWatchers = useCallback((fieldKey: string) => {
         fcRef.current.watchersOf(fieldKey).forEach((wf: string) => {
             const value = (formRef.current as Record<string, unknown>)[wf];
             if (!schemaHasAsyncRef.current) {
-                onFieldError(wf, fcRef.current.validateField(wf as keyof S, value, formRef.current, parseOptions));
+                const result = fcRef.current.validateFieldWithWarnings(wf as keyof S, value, formRef.current, parseOptions);
+                onFieldError(wf, result.errors, result.warnings);
             } else {
                 scheduleAsyncField(wf, value);
             }
@@ -67,23 +68,28 @@ export function useValidationOrchestrator<S extends Shape, T extends Record<stri
 
     const runFieldValidation = useCallback((field: string, value: unknown) => {
         if (!schemaHasAsyncRef.current) {
-            onFieldError(field, fcRef.current.validateField(field as keyof S, value, formRef.current, parseOptions));
+            const result = fcRef.current.validateFieldWithWarnings(field as keyof S, value, formRef.current, parseOptions);
+            onFieldError(field, result.errors, result.warnings);
         } else {
             scheduleAsyncField(field, value);
         }
         revalidateWatchers(field);
     }, [formRef, parseOptions, onFieldError, scheduleAsyncField, revalidateWatchers]);
 
-    /** Returns the epoch this call bumped to alongside the errors, so the caller can tell whether
-     * a LATER validate()/reset() call superseded this one before applying the result — the same
-     * staleness concern per-field async validation guards against, at the whole-form level. */
-    const validateAll = useCallback(async (): Promise<{ errors: FormErrors<T>; epoch: number }> => {
+    /** Returns the epoch this call bumped to alongside the errors/warnings, so the caller can tell
+     * whether a LATER validate()/reset() call superseded this one before applying the result — the
+     * same staleness concern per-field async validation guards against, at the whole-form level. */
+    const validateAll = useCallback(async (): Promise<{ errors: FormErrors<T>; warnings: Partial<Record<keyof T, string[]>>; epoch: number }> => {
         asyncValidation.cancelAll();
         const epoch = asyncValidation.bumpEpoch();
         asyncValidation.setIsValidating(true);
         try {
             const result: SafeParseResult<unknown> = await fcRef.current.validateAllAsync(formRef.current, parseOptions);
-            return { errors: toFullErrors<T>(fcRef.current, fieldNamesRef.current, result), epoch };
+            return {
+                errors: toFullErrors<T>(fcRef.current, fieldNamesRef.current, result),
+                warnings: toFullWarnings<T>(fcRef.current, fieldNamesRef.current, result),
+                epoch,
+            };
         } finally {
             if (asyncValidation.epochRef.current === epoch) asyncValidation.setIsValidating(false);
         }
