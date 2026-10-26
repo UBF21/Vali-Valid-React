@@ -122,8 +122,10 @@ This package also ships `useQueryParams`, a hook that keeps a `vali-valid` schem
 
 ## Documentation
 
-- **Guides**: [English](./docs/guides/en/) · [Español](./docs/guides/es/)
-- **API reference**: [English](./docs/api/en/) · [Español](./docs/api/es/)
+📖 **Live docs site:** [vali-valid-docs.netlify.app/docs/adapters/react/guides/quickstart](https://vali-valid-docs.netlify.app/docs/adapters/react/guides/quickstart)
+
+- **Guides**: [live](https://vali-valid-docs.netlify.app/docs/adapters/react/guides/quickstart) · [English](./docs/guides/en/) · [Español](./docs/guides/es/)
+- **API reference**: [live](https://vali-valid-docs.netlify.app/docs/adapters/react/api/use-vali-valid) · [English](./docs/api/en/) · [Español](./docs/api/es/)
 - [vali-valid core on npm](https://www.npmjs.com/package/vali-valid)
 - [GitHub](https://github.com/UBF21/Vali-Valid-React)
 
